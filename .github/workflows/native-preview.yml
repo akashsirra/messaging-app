@@ -1,7 +1,7 @@
 name: Native preview checks
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feature/native-android]
   push:
     branches: [main]
 permissions:
@@ -51,6 +51,16 @@ jobs:
           done
           curl -fsS http://127.0.0.1:4000/health
           node --test tests/native.test.js
+          kill "$pid"
+          wait "$pid" || true
+          ALLOW_REGISTRATION=false node index.js >> "$RUNNER_TEMP/damn-server.log" 2>&1 &
+          pid=$!
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4000/health; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4000/health
+          node --test tests/registration-closed.test.js
   android:
     runs-on: ubuntu-latest
     defaults:
@@ -80,6 +90,15 @@ jobs:
           test -x "$sdk/build-tools/35.0.0/aapt2"
       - name: Build and lint native Android
         run: gradle :app:assembleDebug :app:lintDebug --no-daemon
+      - name: Verify hosted origin build option
+        run: |
+          set -euo pipefail
+          gradle :app:generateDebugBuildConfig -PdamnPreviewOrigin=https://preview.example.test/ --no-daemon
+          grep -F '"https://preview.example.test"' app/build/generated/source/buildConfig/debug/com/akashsirra/damn/BuildConfig.java
+          if gradle :app:generateDebugBuildConfig -PdamnPreviewOrigin=http://preview.example.test --no-daemon; then
+            echo "Expected the insecure origin to be rejected"
+            exit 1
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: damn-native-preview-debug

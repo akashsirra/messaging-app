@@ -3,6 +3,20 @@ plugins {
     id 'org.jetbrains.kotlin.android'
     id 'org.jetbrains.kotlin.plugin.compose'
 }
+// A public HTTPS origin, never a user credential. Loopback remains the default
+// for development builds made without this property.
+def configuredPreviewOrigin = providers.gradleProperty('damnPreviewOrigin').orNull
+def previewOrigin = 'http://127.0.0.1:4000'
+if (configuredPreviewOrigin != null) {
+    def uri = new URI(configuredPreviewOrigin.trim())
+    if (uri.scheme != 'https' || uri.host == null || uri.userInfo != null ||
+            uri.query != null || uri.fragment != null || !(uri.path in ['', '/']) ||
+            (uri.port != -1 && !(uri.port in 1..65535))) {
+        throw new GradleException('damnPreviewOrigin must be a public HTTPS origin without credentials, path, query or fragment.')
+    }
+    previewOrigin = uri.toASCIIString().replaceFirst('/$', '')
+}
+
 android {
     namespace 'com.akashsirra.damn'
     compileSdk 36
@@ -12,8 +26,12 @@ android {
         targetSdk 36
         versionCode 1
         versionName '0.1.0'
+        buildConfigField 'String', 'DEFAULT_PREVIEW_ORIGIN', '"' + previewOrigin + '"'
     }
-    buildFeatures { compose true }
+    buildFeatures {
+        compose true
+        buildConfig true
+    }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17

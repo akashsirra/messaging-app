@@ -144,7 +144,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable private fun SignIn(onSignedIn:(Api,Session)->Unit) {
-    var server by remember { mutableStateOf("http://127.0.0.1:4000") }
+    var server by remember { mutableStateOf(BuildConfig.DEFAULT_PREVIEW_ORIGIN) }
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var register by remember { mutableStateOf(false) }
@@ -179,7 +179,7 @@ class MainActivity : ComponentActivity() {
                     scope.launch {
                         try {val client=Api(server);val login=client.signIn(username.trim(),password,register);password="";onSignedIn(client,login)}
                         catch(e:CancellationException){throw e}
-                        catch(e:Exception){error=if(e is java.io.IOException)"Unable to reach the server. Check Connection settings and start the preview backend." else e.message?.take(180)?:"Connection failed."}
+                        catch(e:Exception){error=if(e is java.io.IOException)"Unable to reach the server. If the hosted preview was idle, wait a minute and try again. For a local preview, check Connection settings." else e.message?.take(180)?:"Connection failed."}
                         finally{busy=false}
                     }
                 }

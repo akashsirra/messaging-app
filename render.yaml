@@ -1,0 +1,29 @@
+# Optional, manually provisioned native-only beta. Do not reuse production data.
+services:
+  - type: web
+    name: damn-messaging-native-preview
+    runtime: node
+    plan: free
+    region: singapore
+    autoDeployTrigger: 'off'
+    rootDir: server
+    buildCommand: npm ci --omit=dev
+    startCommand: node index.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: '22'
+      - key: HOST
+        value: '0.0.0.0'
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_SSL
+        value: 'true'
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ENABLE_LEGACY_FEATURES
+        value: 'false'
+      - key: ALLOW_REGISTRATION
+        value: 'false'

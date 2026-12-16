@@ -10,6 +10,7 @@ function session(user, res) {
   res.json({token:jwt.sign({id:user.id,username:user.username},JWT_SECRET,{algorithm:"HS256",expiresIn:"7d"}),user:{id:user.id,username:user.username}});
 }
 router.post("/register", async (req,res,next)=>{
+  if (process.env.ALLOW_REGISTRATION === "false") return res.status(403).json({error:"Registration is closed for this preview."});
   const {username,password}=req.body || {};
   if(!validName(username)||!validPassword(password))return res.status(400).json({error:"Use a 3–32 character username and a password of at least 8 characters (maximum 72 bytes)."});
   try {
