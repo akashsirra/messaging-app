@@ -29,6 +29,7 @@ router.post("/login",async(req,res,next)=>{
   }catch(e){next(e);}
 });
 router.get("/users",requireAuth,async(req,res,next)=>{
+  if(process.env.ENABLE_LEGACY_FEATURES!=="true")return res.status(404).json({error:"Directory disabled."});
   try{const r=await db.query("SELECT id,username FROM users WHERE id<>$1 ORDER BY username LIMIT 200",[req.user.id]);res.json(r.rows);}catch(e){next(e);}
 });
 export default router;

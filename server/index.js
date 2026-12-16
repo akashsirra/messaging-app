@@ -56,12 +56,12 @@ app.get("/health", (req, res) => {
 });
 
 app.use("/api/auth", authRoutes);
-app.use("/api/messages", messageRoutes);
 if (legacyEnabled) {
+  app.use("/api/messages", messageRoutes);
+  app.use("/api/contacts", contactsRoutes);
   app.use("/api/upload", uploadRoutes);
   app.use("/api/push", pushRoutes);
 }
-app.use("/api/contacts", contactsRoutes);
 
 // Serves whatever's in server/uploads/ so the client can load shared images/files directly.
 // Legacy media/push/calling are unsafe until separately hardened.
