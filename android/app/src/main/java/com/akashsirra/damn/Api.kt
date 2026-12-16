@@ -52,7 +52,7 @@ class Api(server: String) {
             val text = output.toString()
             if(code !in 200..299) {
                 val detail = runCatching { JSONObject(text).optString("error") }.getOrDefault("")
-                throw IllegalStateException(if(code == 401) "Sign in again or check credentials." else detail.take(180).ifBlank { "Server returned HTTP " + code })
+                throw PreviewHttpFailure(code, if(code == 401) "Sign in again or check credentials." else detail.take(180).ifBlank { "Server returned HTTP " + code })
             }
             text
         } finally { conn.disconnect() }
@@ -67,14 +67,12 @@ class Api(server: String) {
         return List(a.length()) { person(a.getJSONObject(it)) }
     }
     suspend fun add(s: Session,name: String) = person(JSONObject(request("native/contacts",s.token,JSONObject().put("username",name))))
+    private fun message(o: JSONObject) = Message(o.getInt("id"),o.getInt("sender_id"),o.getString("content"),o.optString("created_at"))
     suspend fun history(s: Session,p: Person): List<Message> {
         val a=JSONArray(request("native/messages/"+p.id,s.token))
-        return List(a.length()) { index ->
-            val o=a.getJSONObject(index)
-            Message(o.getInt("id"),o.getInt("sender_id"),o.getString("content"),o.optString("created_at"))
-        }
+        return List(a.length()) { index -> message(a.getJSONObject(index)) }
     }
-    suspend fun send(s: Session,p: Person,content: String) {
-        request("native/messages/"+p.id,s.token,JSONObject().put("content",content))
-    }
+    suspend fun send(s: Session,p: Person,content: String): Message =
+        message(JSONObject(request("native/messages/"+p.id,s.token,JSONObject().put("content",content))))
+
 }
