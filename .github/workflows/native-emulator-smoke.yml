@@ -71,7 +71,7 @@ jobs:
         env:
           DATABASE_URL: postgresql://damn_test:local_ci_only@127.0.0.1:5432/damn_test
           HOST: 127.0.0.1
-          PORT: 4000
+          PORT: 4001
           DATABASE_SSL: 'false'
           ALLOW_REGISTRATION: 'true'
           ENABLE_LEGACY_FEATURES: 'false'
@@ -80,10 +80,12 @@ jobs:
           export JWT_SECRET="$(node -e 'console.log(require("node:crypto").randomBytes(48).toString("hex"))')"
           node server/index.js > "$RUNNER_TEMP/damn-server.log" 2>&1 &
           server=$!
+          node .github/scripts/damn-emulator-proxy.mjs > "$RUNNER_TEMP/damn-proxy.log" 2>&1 &
+          relay=$!
           emulator -list-avds | grep -x damn-smoke
           emulator -avd damn-smoke -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -accel on > "$RUNNER_TEMP/damn-emulator.log" 2>&1 &
           avd=$!
-          trap 'kill "$server" "$avd" 2>/dev/null || true; tail -n 30 "$RUNNER_TEMP/damn-emulator.log"; tail -n 20 "$RUNNER_TEMP/damn-server.log"' EXIT
+          trap 'kill "$server" "$relay" "$avd" 2>/dev/null || true; tail -n 30 "$RUNNER_TEMP/damn-emulator.log"; tail -n 20 "$RUNNER_TEMP/damn-server.log"; tail -n 20 "$RUNNER_TEMP/damn-proxy.log"' EXIT
           for _ in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:4000/health; then break; fi
             sleep 1
