@@ -210,16 +210,13 @@ class MainActivity : ComponentActivity() {
     var adding by remember { mutableStateOf(false) }
     var refreshed by remember { mutableStateOf(false) }
     val scope=rememberCoroutineScope()
-    LaunchedEffect(api,s,foreground) {
-        if(!foreground)return@LaunchedEffect
-        while(true){
-            try { people=api.contacts(s);refreshed=true;error="" }
-            catch(e:CancellationException){throw e}
-            catch(e:Exception){error=e.message?.take(180) ?: "Connection failed."}
-            delay(5000)
-        }
-    }
     val person=selected
+    LaunchedEffect(api,s,foreground,person?.id) {
+        if(!foreground || person!=null)return@LaunchedEffect
+        pollPreview(5000, {
+            people=api.contacts(s);refreshed=true;error=""
+        }, { e -> error=e.message?.take(180) ?: "Connection failed." })
+    }
     BackHandler(enabled=person!=null){selected=null}
     if(person!=null) {
         key(person.id){Conversation(api,s,person,foreground){selected=null}}
@@ -283,16 +280,17 @@ class MainActivity : ComponentActivity() {
     var loadError by remember {mutableStateOf("")}
     var sendError by remember {mutableStateOf("")}
     var refreshed by remember {mutableStateOf(false)}
+    var confirmedRevision by remember {mutableStateOf(0L)}
     val scope=rememberCoroutineScope()
     val list=rememberLazyListState()
     LaunchedEffect(api,s,p.id,foreground){
         if(!foreground)return@LaunchedEffect
-        while(true){
-            try{messages=api.history(s,p);refreshed=true;loadError=""}
-            catch(e:CancellationException){throw e}
-            catch(e:Exception){loadError=e.message?.take(180)?:"Could not refresh messages."}
-            delay(3000)
-        }
+        pollPreview(3000, {
+            val startedAt=confirmedRevision
+            val snapshot=api.history(s,p)
+            messages=acceptPreviewSnapshot(messages,snapshot,startedAt,confirmedRevision)
+            refreshed=true;loadError=""
+        }, { e -> loadError=e.message?.take(180)?:"Could not refresh messages." })
     }
     LaunchedEffect(messages.lastOrNull()?.id){if(messages.isNotEmpty())list.scrollToItem(messages.lastIndex)}
     Column(Modifier.fillMaxSize().padding(horizontal=16.dp,vertical=10.dp)){
@@ -320,7 +318,12 @@ class MainActivity : ComponentActivity() {
             MotionButton(label=if(sending)"…" else "Send",enabled=!sending&&draft.isNotBlank()){
                 sending=true;sendError=""
                 scope.launch {
-                    try{api.send(s,p,draft);draft=""}
+                    try{
+                        val confirmed=api.send(s,p,draft)
+                        confirmedRevision++
+                        messages=appendConfirmedPreviewItem(messages,confirmed,Message::id)
+                        draft=""
+                    }
                     catch(e:CancellationException){throw e}
                     catch(e:Exception){sendError="Send not confirmed. Check conversation before retrying. "+(e.message?.take(100)?:"")}
                     finally{sending=false}
