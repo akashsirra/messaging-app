@@ -36,6 +36,20 @@ test("preview configuration requires its dedicated URL and strict TLS", () => {
   assert.equal(safe.searchParams.size, 0);
 });
 
+test("the Neon Marketplace pooled URL is upgraded without accepting other require-mode hosts", () => {
+  const uri = "postgresql://fixture:fixture@ep-demo-pooler.us-east-2.aws.neon.tech/damn_preview?sslmode=require&channel_binding=require";
+  const resolve = value => previewDatabaseUrl({ ...preview, DAMN_PREVIEW_DATABASE_URL: value });
+  const safe = new URL(resolve(uri));
+  assert.equal(safe.hostname, "ep-demo-pooler.us-east-2.aws.neon.tech");
+  assert.equal(safe.searchParams.size, 0);
+  assert.equal(resolve(uri.replace(".neon.tech", ".neon.tech.example.test")), null);
+  assert.equal(resolve(uri.replace("-pooler.", ".")), null);
+  assert.equal(resolve(uri.replace(".neon.tech", ".neon.tech:6432")), null);
+  assert.equal(resolve(uri.replace("sslmode=require", "sslmode=disable")), null);
+  assert.equal(resolve(uri + "&sslmode=verify-full"), null);
+  assert.equal(resolve(uri.replace("channel_binding=require", "channel_binding=disable")), null);
+});
+
 test("the staged adapter is inert on production or missing configuration", async () => {
   let loads = 0;
   const loadApi = async () => { loads++; throw new Error("Must not initialize"); };

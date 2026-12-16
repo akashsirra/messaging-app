@@ -12,8 +12,8 @@ Android flow; do not migrate or replace existing live data.
   starts the previous local Express and Socket.IO entry point.
 - In the isolated Vercel project's **Preview only** environment, set
   `DAMN_PREVIEW_DATABASE_URL` to a new Neon Free **pooled** PostgreSQL
-  connection string with `sslmode=verify-full`, and `JWT_SECRET` to a fresh
-  strong random value. Expose Vercel system environment variables so
+  connection string and `JWT_SECRET` to a fresh
+  strong random value. The provider's `sslmode=require` is accepted only on canonical pooled Neon endpoints; the driver always verifies the server hostname and certificate and enables channel binding. Other explicit connections must use `sslmode=verify-full`. Expose Vercel system environment variables so
   `VERCEL_ENV` is populated. Keep both secrets out of the source, build
   logs, APK and chat. Never scope either variable to production or overwrite
   the existing project's `DATABASE_URL`.

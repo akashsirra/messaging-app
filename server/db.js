@@ -9,7 +9,7 @@ if (!connectionString) throw new Error("An isolated PostgreSQL database is requi
 const pool = new Pool({
   connectionString,
   ssl: hosted || process.env.DATABASE_SSL === "true" ? { rejectUnauthorized: true } : false,
-  ...(hosted ? { max: 3, connectionTimeoutMillis: 5000, idleTimeoutMillis: 5000 } : {}),
+  ...(hosted ? { enableChannelBinding: true, max: 3, connectionTimeoutMillis: 5000, idleTimeoutMillis: 5000 } : {}),
 });
 pool.on("error", () => console.error("DAMN database idle connection closed"));
 
