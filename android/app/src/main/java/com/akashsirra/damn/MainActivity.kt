@@ -6,7 +6,30 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -67,6 +90,59 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@Composable private fun MotionButton(label:String, enabled:Boolean, busy:Boolean=false, modifier:Modifier=Modifier, onClick:()->Unit) {
+    val interaction=remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(if(pressed)0.95f else 1f, spring(dampingRatio=0.64f,stiffness=480f),label="press")
+    Button(onClick=onClick,enabled=enabled,interactionSource=interaction,
+        modifier=modifier.graphicsLayer { scaleX=scale;scaleY=scale }.height(56.dp),
+        shape=RoundedCornerShape(22.dp),
+        colors=ButtonDefaults.buttonColors(containerColor=Pink,contentColor=Night,disabledContainerColor=Color(0xFF49384C),disabledContentColor=Muted)) {
+        AnimatedContent(targetState=busy,transitionSpec={fadeIn(tween(160)) togetherWith fadeOut(tween(100))},label="button state"){loading->
+            if(loading) Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp,color=Night)
+                Text("Connecting…",fontWeight=FontWeight.SemiBold)
+            } else Text(label,fontWeight=FontWeight.Bold,fontSize=16.sp)
+        }
+    }
+}
+
+@Composable private fun ConversationMark() {
+    var lifted by remember { mutableStateOf(false) }
+    val shift by animateFloatAsState(if(lifted)1f else 0f,spring(dampingRatio=0.52f,stiffness=230f),label="bubble lift")
+    val scope=rememberCoroutineScope()
+    var reset by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    Box(Modifier.size(102.dp).semantics{contentDescription="Conversation bubbles. Tap to animate."}.clickable{
+        reset?.cancel();lifted=true
+        reset=scope.launch{delay(420);lifted=false}
+    },contentAlignment=Alignment.Center){
+        Canvas(Modifier.fillMaxSize()){
+            val w=size.width;val h=size.height
+            drawCircle(Brush.radialGradient(listOf(Color(0xFF49334E),Color.Transparent),center=Offset(w*.55f,h*.5f),radius=w*.62f),radius=w*.5f)
+            drawRoundRect(Color(0xFF49334E),topLeft=Offset(w*.08f,h*(.18f-.07f*shift)),size=Size(w*.63f,h*.39f),cornerRadius=CornerRadius(w*.16f))
+            for(i in 0..2)drawCircle(Pink,radius=w*.035f,center=Offset(w*(.24f+i*.14f),h*(.375f-.07f*shift)))
+            drawRoundRect(Pink,topLeft=Offset(w*.36f,h*(.48f+.04f*shift)),size=Size(w*.56f,h*.36f),cornerRadius=CornerRadius(w*.14f))
+            drawLine(Night,Offset(w*.53f,h*(.65f+.04f*shift)),Offset(w*.62f,h*(.73f+.04f*shift)),strokeWidth=w*.035f)
+            drawLine(Night,Offset(w*.62f,h*(.73f+.04f*shift)),Offset(w*.76f,h*(.59f+.04f*shift)),strokeWidth=w*.035f)
+        }
+    }
+}
+
+@Composable private fun MotionField(value:String,onChange:(String)->Unit,label:String,enabled:Boolean=true,password:Boolean=false){
+    var focused by remember{mutableStateOf(false)}
+    var visible by remember{mutableStateOf(false)}
+    val focus by animateFloatAsState(if(focused)1f else 0f,tween(180),label="field focus")
+    val shape=RoundedCornerShape(19.dp)
+    OutlinedTextField(value,onChange,label={Text(label)},singleLine=true,enabled=enabled,
+        visualTransformation=if(password&&!visible)PasswordVisualTransformation() else VisualTransformation.None,
+        trailingIcon=if(password){{TextButton(onClick={visible=!visible},enabled=enabled){Text(if(visible)"Hide" else "Show",fontSize=12.sp)}}}else null,
+        modifier=Modifier.fillMaxWidth().onFocusChanged{focused=it.isFocused},
+        shape=shape,colors=OutlinedTextFieldDefaults.colors(
+            focusedContainerColor=Color(0xFF302638),unfocusedContainerColor=CardColor,
+            focusedBorderColor=Pink,unfocusedBorderColor=Color(0xFF524258).copy(alpha=.6f+.4f*focus),
+            focusedLabelColor=Pink,unfocusedLabelColor=Muted))
+}
+
 @Composable private fun SignIn(onSignedIn:(Api,Session)->Unit) {
     var server by remember { mutableStateOf("http://127.0.0.1:4000") }
     var username by remember { mutableStateOf("") }
@@ -74,32 +150,55 @@ class MainActivity : ComponentActivity() {
     var register by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
+    var settings by remember { mutableStateOf(false) }
     val scope=rememberCoroutineScope()
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-        Spacer(Modifier.height(28.dp))
-        Text("damn.",fontSize=50.sp,fontWeight=FontWeight.Black,color=Pink)
-        Text("Your people.\nYour little world.",fontSize=30.sp,lineHeight=36.sp,fontWeight=FontWeight.Bold)
-        Text("NATIVE PREVIEW  /  01",color=Muted,fontSize=12.sp)
-        Spacer(Modifier.height(14.dp))
-        Text(if(register) "Create your account" else "Welcome back",fontSize=23.sp,fontWeight=FontWeight.SemiBold)
-        OutlinedTextField(server,{server=it.take(300)},label={Text("Preview server URL")},singleLine=true,enabled=!busy,modifier=Modifier.fillMaxWidth())
-        Text("Use your own HTTPS server, or Termux on this phone. Never enter credentials on an untrusted server.",color=Muted,fontSize=12.sp)
-        OutlinedTextField(username,{username=it.take(128)},label={Text("Username")},singleLine=true,enabled=!busy,modifier=Modifier.fillMaxWidth())
-        OutlinedTextField(password,{password=it.take(100)},label={Text("Password")},visualTransformation=PasswordVisualTransformation(),singleLine=true,enabled=!busy,modifier=Modifier.fillMaxWidth())
-        if(error.isNotBlank()) Text(error,color=MaterialTheme.colorScheme.error)
-        Button(onClick={
-            busy=true;error=""
-            scope.launch {
-                try { val client=Api(server); val login=client.signIn(username.trim(),password,register);password="";onSignedIn(client,login) }
-                catch(e:CancellationException){throw e}
-                catch(e:Exception){error=e.message?.take(180) ?: "Connection failed."}
-                finally{busy=false}
-            }
-        },enabled=!busy&&username.isNotBlank()&&password.isNotBlank(),modifier=Modifier.fillMaxWidth().height(54.dp)) {
-            Text(if(busy)"Connecting…" else if(register)"Create account" else "Sign in")
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=22.dp,vertical=24.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+            Text("damn.",fontSize=52.sp,fontWeight=FontWeight.Black,color=Pink,modifier=Modifier.weight(1f))
+            ConversationMark()
         }
-        TextButton(onClick={register=!register;error=""},enabled=!busy){Text(if(register)"Already have an account? Sign in" else "New here? Create an account")}
-        Text("Text messaging preview. Messages are not end-to-end encrypted. Session credentials are held in memory only.",color=Muted,fontSize=12.sp)
+        Text("Your people.\nYour little world.",fontSize=30.sp,lineHeight=36.sp,fontWeight=FontWeight.Bold)
+        Text("A SPACE FOR YOUR PEOPLE",color=Muted,fontSize=11.sp,letterSpacing=1.8.sp)
+        Surface(shape=RoundedCornerShape(30.dp),color=Color(0xFF201A29),border=BorderStroke(1.dp,Color(0xFF392C40)),modifier=Modifier.fillMaxWidth()){
+            Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                AnimatedContent(targetState=register,transitionSpec={
+                    (fadeIn(tween(200))+slideInVertically{it/4}) togetherWith (fadeOut(tween(120))+slideOutVertically{-it/4})
+                },label="auth mode"){create->
+                    Text(if(create)"Make it yours." else "Welcome back.",fontSize=26.sp,fontWeight=FontWeight.Bold)
+                }
+                Text(if(register)"Start your little world." else "Pick up where you left off.",color=Muted,fontSize=14.sp)
+                MotionField(username,{username=it.take(128)},"Username",!busy)
+                MotionField(password,{password=it.take(100)},"Password",!busy,true)
+                AnimatedVisibility(visible=error.isNotBlank(),enter=fadeIn()+slideInVertically{it/3},exit=fadeOut()){
+                    Surface(color=Color(0xFF412730),shape=RoundedCornerShape(14.dp)){
+                        Text(error,color=MaterialTheme.colorScheme.error,fontSize=13.sp,modifier=Modifier.fillMaxWidth().padding(12.dp))
+                    }
+                }
+                MotionButton(if(register)"Create account" else "Sign in",!busy&&username.isNotBlank()&&password.isNotBlank(),busy,Modifier.fillMaxWidth()){
+                    busy=true;error=""
+                    scope.launch {
+                        try {val client=Api(server);val login=client.signIn(username.trim(),password,register);password="";onSignedIn(client,login)}
+                        catch(e:CancellationException){throw e}
+                        catch(e:Exception){error=if(e is java.io.IOException)"Unable to reach the server. Check Connection settings and start the preview backend." else e.message?.take(180)?:"Connection failed."}
+                        finally{busy=false}
+                    }
+                }
+                TextButton(onClick={register=!register;error=""},enabled=!busy,modifier=Modifier.align(Alignment.CenterHorizontally)){
+                    Text(if(register)"Already have an account? Sign in" else "New here? Create an account")
+                }
+                HorizontalDivider(color=Color(0xFF49374E))
+                TextButton(onClick={settings=!settings},enabled=!busy,modifier=Modifier.fillMaxWidth()){
+                    Text(if(settings)"Hide connection settings" else "Connection settings  ›")
+                }
+                AnimatedVisibility(visible=settings,enter=fadeIn()+androidx.compose.animation.expandVertically(),exit=fadeOut()+androidx.compose.animation.shrinkVertically()){
+                    Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+                        MotionField(server,{server=it.take(300)},"Preview server URL",!busy)
+                        Text("Use your own trusted HTTPS server or the local Termux preview.",color=Muted,fontSize=12.sp)
+                    }
+                }
+            }
+        }
+        Text("Native preview · Text messages are not end-to-end encrypted. Session credentials stay in memory.",color=Muted,fontSize=12.sp,modifier=Modifier.padding(horizontal=6.dp))
     }
 }
 
@@ -208,7 +307,7 @@ class MainActivity : ComponentActivity() {
             if(messages.isEmpty())item{Text(if(refreshed)"Start with something simple. Say hi." else "Loading conversation…",color=Muted,modifier=Modifier.padding(14.dp))}
             items(messages,key={it.id}){m->
                 val own=m.sender==s.user.id
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=if(own)Arrangement.End else Arrangement.Start){
+                Row(Modifier.fillMaxWidth().animateItem(),horizontalArrangement=if(own)Arrangement.End else Arrangement.Start){
                     Surface(color=if(own)Pink else CardColor,contentColor=if(own)Night else Ink,shape=RoundedCornerShape(20.dp),modifier=Modifier.widthIn(max=280.dp)){
                         Text(m.content,modifier=Modifier.padding(horizontal=15.dp,vertical=12.dp),fontSize=16.sp)
                     }
@@ -218,7 +317,7 @@ class MainActivity : ComponentActivity() {
         if(sendError.isNotBlank())Text(sendError,color=MaterialTheme.colorScheme.error,fontSize=12.sp)
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
             OutlinedTextField(draft,{draft=it.take(4000)},placeholder={Text("Say something…")},maxLines=4,modifier=Modifier.weight(1f),enabled=!sending)
-            Button(onClick={
+            MotionButton(label=if(sending)"…" else "Send",enabled=!sending&&draft.isNotBlank()){
                 sending=true;sendError=""
                 scope.launch {
                     try{api.send(s,p,draft);draft=""}
@@ -226,7 +325,7 @@ class MainActivity : ComponentActivity() {
                     catch(e:Exception){sendError="Send not confirmed. Check conversation before retrying. "+(e.message?.take(100)?:"")}
                     finally{sending=false}
                 }
-            },enabled=!sending&&draft.isNotBlank()){Text(if(sending)"…" else "Send")}
+            }
         }
         Text("Text only · not end-to-end encrypted",color=Muted,fontSize=11.sp,modifier=Modifier.padding(top=8.dp))
     }
