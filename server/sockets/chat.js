@@ -1,6 +1,5 @@
-import jwt from "jsonwebtoken";
 import db from "../db.js";
-import { JWT_SECRET } from "../middleware/auth.js";
+import { verifyToken } from "../middleware/auth.js";
 import webpush from "../push.js";
 
 const onlineUsers = new Map();
@@ -41,7 +40,7 @@ export function setupChatSocket(io) {
     const token = socket.handshake.auth?.token;
     if (!token) return next(new Error("No token"));
     try {
-      socket.user = jwt.verify(token, JWT_SECRET);
+      socket.user = verifyToken(token);
       next();
     } catch {
       next(new Error("Invalid token"));
@@ -160,7 +159,7 @@ export function setupChatSocket(io) {
     socket.on("message:edit", async ({ messageId, newContent }) => {
       const result = await db.query(
         `UPDATE messages SET content = $1, edited = true
-         WHERE id = $2 AND sender_id = $3
+         WHERE id = $2 AND sender_id = $3 AND (expires_at IS NULL OR expires_at > now())
          RETURNING *`,
         [newContent, messageId, userId]
       );
@@ -169,7 +168,7 @@ export function setupChatSocket(io) {
 
       socket.emit("message:edited", updated);
       const receiverSocketId = onlineUsers.get(updated.receiver_id);
-      if (receiverSocketId) {
+      if (receiverSocketId && (!updated.unlock_at || new Date(updated.unlock_at) <= new Date())) {
         io.to(receiverSocketId).emit("message:edited", updated);
       }
     });
@@ -194,7 +193,7 @@ export function setupChatSocket(io) {
     socket.on("message:delete-for-me", async ({ messageId }) => {
       await db.query(
         `UPDATE messages SET deleted_for = array_append(deleted_for, $1)
-         WHERE id = $2 AND NOT ($1 = ANY(deleted_for))`,
+         WHERE id = $2 AND (sender_id=$1 OR receiver_id=$1) AND NOT ($1 = ANY(deleted_for))`,
         [userId, messageId]
       );
       socket.emit("message:unsent", { id: messageId });
@@ -206,7 +205,7 @@ export function setupChatSocket(io) {
         [messageId, userId]
       );
       const message = msgResult.rows[0];
-      if (!message) return;
+      if (!message || (message.unlock_at && new Date(message.unlock_at)>new Date()) || (message.expires_at && new Date(message.expires_at)<=new Date())) return;
 
       const currentReactions = message.reactions || {};
       const updatedReactions = { ...currentReactions };
