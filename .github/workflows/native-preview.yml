@@ -1,7 +1,7 @@
 name: Native preview checks
 on:
   pull_request:
-    branches: [main, feature/native-android]
+    branches: [main, feature/native-android, rue/native-hosted-preview]
   push:
     branches: [main]
 permissions:
@@ -32,6 +32,8 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
+      - name: Verify Vercel deployment guard and native routing
+        run: node --test tests/vercel-preview.test.js
       - name: Run native API integration tests
         env:
           DATABASE_URL: postgresql://damn_test:local_ci_only@127.0.0.1:5432/damn_test
