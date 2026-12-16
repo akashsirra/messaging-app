@@ -1,10 +1,11 @@
 import pg from "pg";
 
 const { Pool } = pg;
+if (!process.env.DATABASE_URL) throw new Error("Set DATABASE_URL to an isolated PostgreSQL database.");
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  ssl: false,
+  ssl: process.env.DATABASE_SSL === 'true' ? { rejectUnauthorized: true } : false,
 });
 
 // Creates tables on first boot if they don't already exist — no separate
@@ -44,6 +45,10 @@ async function init() {
 
   await pool.query(`
     ALTER TABLE messages ADD COLUMN IF NOT EXISTS reply_to INTEGER REFERENCES messages(id) ON DELETE SET NULL;
+    ALTER TABLE messages ADD COLUMN IF NOT EXISTS edited BOOLEAN NOT NULL DEFAULT false;
+    ALTER TABLE messages ADD COLUMN IF NOT EXISTS reactions JSONB NOT NULL DEFAULT '{}'::jsonb;
+    ALTER TABLE messages ADD COLUMN IF NOT EXISTS deleted_for INTEGER[] NOT NULL DEFAULT '{}'::integer[];
+    CREATE INDEX IF NOT EXISTS messages_pair_created_idx ON messages(sender_id,receiver_id,created_at DESC);
   `);
 
   await pool.query(`
