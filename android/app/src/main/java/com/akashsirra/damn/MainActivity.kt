@@ -28,6 +28,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.clickable
@@ -136,7 +137,7 @@ class MainActivity : ComponentActivity() {
     OutlinedTextField(value,onChange,label={Text(label)},singleLine=true,enabled=enabled,
         visualTransformation=if(password&&!visible)PasswordVisualTransformation() else VisualTransformation.None,
         trailingIcon=if(password){{TextButton(onClick={visible=!visible},enabled=enabled){Text(if(visible)"Hide" else "Show",fontSize=12.sp)}}}else null,
-        modifier=Modifier.fillMaxWidth().onFocusChanged{focused=it.isFocused},
+        modifier=Modifier.fillMaxWidth().testTag("auth-field-$label").onFocusChanged{focused=it.isFocused},
         shape=shape,colors=OutlinedTextFieldDefaults.colors(
             focusedContainerColor=Color(0xFF302638),unfocusedContainerColor=CardColor,
             focusedBorderColor=Pink,unfocusedBorderColor=Color(0xFF524258).copy(alpha=.6f+.4f*focus),
@@ -231,7 +232,7 @@ class MainActivity : ComponentActivity() {
         Text("Hey, "+s.user.username,color=Muted)
         Spacer(Modifier.height(16.dp))
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            OutlinedTextField(addName,{addName=it.take(32)},label={Text("Add by username")},singleLine=true,modifier=Modifier.weight(1f),enabled=!adding)
+            OutlinedTextField(addName,{addName=it.take(32)},label={Text("Add by username")},singleLine=true,modifier=Modifier.weight(1f).testTag("contact-username"),enabled=!adding)
             Button(onClick={
                 adding=true;error=""
                 scope.launch {
@@ -314,7 +315,7 @@ class MainActivity : ComponentActivity() {
         }
         if(sendError.isNotBlank())Text(sendError,color=MaterialTheme.colorScheme.error,fontSize=12.sp)
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            OutlinedTextField(draft,{draft=it.take(4000)},placeholder={Text("Say something…")},maxLines=4,modifier=Modifier.weight(1f),enabled=!sending)
+            OutlinedTextField(draft,{draft=it.take(4000)},placeholder={Text("Say something…")},maxLines=4,modifier=Modifier.weight(1f).testTag("message-draft"),enabled=!sending)
             MotionButton(label=if(sending)"…" else "Send",enabled=!sending&&draft.isNotBlank()){
                 sending=true;sendError=""
                 scope.launch {
