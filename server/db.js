@@ -45,6 +45,10 @@ async function init() {
 
   await pool.query(`
     ALTER TABLE messages ADD COLUMN IF NOT EXISTS reply_to INTEGER REFERENCES messages(id) ON DELETE SET NULL;
+    ALTER TABLE messages ADD COLUMN IF NOT EXISTS edited BOOLEAN NOT NULL DEFAULT false;
+    ALTER TABLE messages ADD COLUMN IF NOT EXISTS reactions JSONB NOT NULL DEFAULT '{}'::jsonb;
+    ALTER TABLE messages ADD COLUMN IF NOT EXISTS deleted_for INTEGER[] NOT NULL DEFAULT '{}'::integer[];
+    CREATE INDEX IF NOT EXISTS messages_pair_created_idx ON messages(sender_id,receiver_id,created_at DESC);
   `);
 
   await pool.query(`
