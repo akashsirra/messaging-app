@@ -42,6 +42,8 @@ test("the Neon Marketplace pooled URL is upgraded without accepting other requir
   const safe = new URL(resolve(uri));
   assert.equal(safe.hostname, "ep-demo-pooler.us-east-2.aws.neon.tech");
   assert.equal(safe.searchParams.size, 0);
+  assert.equal(new URL(resolve(uri.replace("-pooler.", "-pooler.c-2."))).hostname, "ep-demo-pooler.c-2.us-east-2.aws.neon.tech");
+  assert.equal(resolve(uri.replace("-pooler.", "-pooler.extra.")), null);
   assert.equal(resolve(uri.replace(".neon.tech", ".neon.tech.example.test")), null);
   assert.equal(resolve(uri.replace("-pooler.", ".")), null);
   assert.equal(resolve(uri.replace(".neon.tech", ".neon.tech:6432")), null);

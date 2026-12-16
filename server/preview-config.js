@@ -1,5 +1,5 @@
 // Preview is opt-in and is never allowed to fall back to another project's URL.
-const pooledNeon = /^ep-[a-z0-9-]+-pooler\.[a-z0-9-]+\.(aws|azure|gcp)\.neon\.tech$/i;
+const pooledNeon = /^ep-[a-z0-9-]+-pooler\.(?:c-[0-9]+\.)?[a-z0-9-]+\.(aws|azure|gcp)\.neon\.tech$/i;
 
 export function previewDatabaseUrl(env = process.env) {
   if (env.VERCEL_ENV !== "preview" || !env.DAMN_PREVIEW_DATABASE_URL) return null;
