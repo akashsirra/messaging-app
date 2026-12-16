@@ -60,7 +60,13 @@ jobs:
             "$manager" --sdk_root="$sdk" "platforms;android-36" "build-tools;35.0.0"
           fi
           "$sdk/emulator/emulator" -accel-check
-          printf 'no\n' | "$avd" create avd --name damn-smoke --package "$image" --device pixel_2
+          export ANDROID_USER_HOME="$RUNNER_TEMP/damn-android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "ANDROID_USER_HOME=$ANDROID_USER_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          printf 'no\n' | "$avd" create avd --name damn-smoke --package "$image" --device pixel_2 --path "$ANDROID_AVD_HOME/damn-smoke.avd"
+          "$sdk/emulator/emulator" -list-avds | grep -x damn-smoke
       - name: Exercise native login and two-way sync
         env:
           DATABASE_URL: postgresql://damn_test:local_ci_only@127.0.0.1:5432/damn_test
@@ -74,6 +80,7 @@ jobs:
           export JWT_SECRET="$(node -e 'console.log(require("node:crypto").randomBytes(48).toString("hex"))')"
           node server/index.js > "$RUNNER_TEMP/damn-server.log" 2>&1 &
           server=$!
+          emulator -list-avds | grep -x damn-smoke
           emulator -avd damn-smoke -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -accel on > "$RUNNER_TEMP/damn-emulator.log" 2>&1 &
           avd=$!
           trap 'kill "$server" "$avd" 2>/dev/null || true; tail -n 30 "$RUNNER_TEMP/damn-emulator.log"; tail -n 20 "$RUNNER_TEMP/damn-server.log"' EXIT
@@ -82,7 +89,12 @@ jobs:
             sleep 1
           done
           curl -fsS http://127.0.0.1:4000/health
-          timeout 240 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
+          for _ in $(seq 1 120); do
+            kill -0 "$avd" || exit 1
+            if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = 1 ]; then break; fi
+            sleep 2
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
           adb shell input keyevent 82
           adb shell settings put secure show_ime_with_hard_keyboard 0
           adb reverse tcp:4000 tcp:4000
